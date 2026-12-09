@@ -97,3 +97,39 @@ test("Employee role is blocked (403) from all HR-only routes", async (t) => {
     }
   });
 });
+
+test("Login rate limiter keys by employeeId + IP and allows 10 failed attempts", async (t) => {
+  const originalFindOne = User.findOne;
+  t.after(() => {
+    User.findOne = originalFindOne;
+  });
+
+  User.findOne = () => ({ select: async () => null });
+
+  await withServer(async (base) => {
+    for (let i = 0; i < 10; i++) {
+      const res = await fetch(`${base}/api/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ employeeId: "LOCKTEST1", password: "wrongpassword" }),
+      });
+      assert.equal(res.status, 401);
+    }
+
+    const blocked = await fetch(`${base}/api/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ employeeId: "LOCKTEST1", password: "wrongpassword" }),
+    });
+    assert.equal(blocked.status, 429);
+    const data = await blocked.json();
+    assert.match(data.error, /^Too many attempts, try again in \d+ minute/);
+
+    const otherId = await fetch(`${base}/api/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ employeeId: "OTHERUSER", password: "wrongpassword" }),
+    });
+    assert.equal(otherId.status, 401);
+  });
+});

@@ -1,6 +1,6 @@
 import bcrypt from "bcryptjs";
 import { Router } from "express";
-import rateLimit from "express-rate-limit";
+import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 import jwt from "jsonwebtoken";
 import { auth } from "../middleware/auth.js";
 import { User } from "../models/index.js";
@@ -10,9 +10,21 @@ import { profileView } from "../utils/views.js";
 const router = Router();
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  limit: 30,
+  limit: 10,
   skipSuccessfulRequests: true,
-  message: { error: "Too many login attempts. Try again later." },
+  standardHeaders: "draft-8",
+  keyGenerator: (req) => {
+    const id = text(req.body?.employeeId).toUpperCase() || "UNKNOWN";
+    return `${id}:${ipKeyGenerator(req.ip || "")}`;
+  },
+  handler: (req, res) => {
+    const reset = req.rateLimit?.resetTime;
+    const mins = reset ? Math.max(1, Math.ceil((reset.getTime() - Date.now()) / 60000)) : 15;
+    res.status(429).json({
+      error: `Too many attempts, try again in ${mins} minute${mins === 1 ? "" : "s"}`,
+      retryAfterMinutes: mins,
+    });
+  },
 });
 
 router.post("/login", limiter, async (req, res) => {

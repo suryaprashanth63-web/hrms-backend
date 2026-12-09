@@ -71,9 +71,12 @@ export function renderHrPage() {
       <div id="login-msg" class="msg"></div>
       <form onsubmit="doLogin(event)">
         <label>Employee ID</label>
-        <input id="login-id" placeholder="e.g. HR001" autocomplete="username" required />
+        <input id="login-id" placeholder="e.g. HR001" autocomplete="username" autocapitalize="none" autocorrect="off" required />
         <label>Password</label>
-        <input id="login-pw" type="password" placeholder="Enter password" autocomplete="current-password" required />
+        <div class="row" style="gap:6px;flex-wrap:nowrap">
+          <input id="login-pw" type="password" placeholder="Enter password" autocomplete="current-password" autocapitalize="none" autocorrect="off" required style="flex:1" />
+          <button type="button" id="login-pw-toggle" class="sec sm" onclick="toggleLoginPw()">Show</button>
+        </div>
         <div style="margin-top:16px">
           <button type="submit" style="width:100%">Sign In to HR Panel</button>
         </div>
@@ -288,7 +291,7 @@ export function renderHrPage() {
           signal: controller.signal,
         });
       } catch (err) {
-        const netErr = new Error(err && err.name === "AbortError" ? "Server took too long to wake up. Please try again." : "Cannot reach server. Please try again.");
+        const netErr = new Error("Server is waking up, wait a minute");
         netErr.isTransient = true;
         throw netErr;
       } finally {
@@ -298,10 +301,19 @@ export function renderHrPage() {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         const httpErr = new Error(data.error || "Request failed (" + res.status + ")");
+        httpErr.status = res.status;
         if (res.status >= 502) httpErr.isTransient = true;
         throw httpErr;
       }
       return data;
+    }
+
+    function toggleLoginPw() {
+      const pw = document.getElementById("login-pw");
+      const btn = document.getElementById("login-pw-toggle");
+      const show = pw.type === "password";
+      pw.type = show ? "text" : "password";
+      btn.textContent = show ? "Hide" : "Show";
     }
 
     function switchTab(name, btn) {
@@ -315,7 +327,7 @@ export function renderHrPage() {
       e.preventDefault();
       showMsg("login-msg", "");
       const wakeTimer = setTimeout(() => {
-        showMsg("login-msg", "Waking up the server, please wait…", "info");
+        showMsg("login-msg", "Server is waking up, wait a minute", "info");
       }, 2000);
       try {
         const employeeId = document.getElementById("login-id").value.trim();
@@ -325,7 +337,7 @@ export function renderHrPage() {
           data = await api("POST", "/auth/login", { employeeId, password }, { timeoutMs: 60000 });
         } catch (firstErr) {
           if (!firstErr || !firstErr.isTransient) throw firstErr;
-          showMsg("login-msg", "Waking up the server, please wait…", "info");
+          showMsg("login-msg", "Server is waking up, wait a minute", "info");
           data = await api("POST", "/auth/login", { employeeId, password }, { timeoutMs: 60000 });
         }
         if (data.user?.role !== "hr") {
@@ -336,7 +348,15 @@ export function renderHrPage() {
         sessionStorage.setItem(STORAGE_KEY, token);
         enterPanel(data.user);
       } catch (err) {
-        showMsg("login-msg", err.message, true);
+        let msg = err.message;
+        if (err.isTransient) {
+          msg = "Server is waking up, wait a minute";
+        } else if (err.status === 401) {
+          msg = "Wrong Employee ID or password";
+        } else if (err.status === 429 && !String(msg).includes("Too many attempts")) {
+          msg = "Too many attempts, try again in 15 minutes";
+        }
+        showMsg("login-msg", msg, true);
       } finally {
         clearTimeout(wakeTimer);
       }

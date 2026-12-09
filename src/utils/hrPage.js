@@ -46,6 +46,7 @@ export function renderHrPage() {
     .msg { padding: 10px 12px; border-radius: 8px; margin-bottom: 12px; font-size: 13px; display: none; }
     .msg.err { background: var(--err-bg); color: var(--err); display: block; }
     .msg.ok { background: var(--ok-bg); color: var(--ok); display: block; }
+    .msg.info { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; display: block; }
     .hidden { display: none !important; }
     img.avatar { width: 42px; height: 42px; border-radius: 50%; object-fit: cover; border: 1px solid var(--border); }
   </style>
@@ -227,25 +228,48 @@ export function renderHrPage() {
     const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
     const badge = (text, cls) => '<span class="badge ' + cls + '">' + esc(text) + '</span>';
 
-    function showMsg(id, text, isErr) {
+    function showMsg(id, text, kind) {
       const el = document.getElementById(id);
+      if (!text) {
+        el.textContent = "";
+        el.className = "msg";
+        return;
+      }
+      const cls = kind === true || kind === "err" ? "err" : kind === "info" ? "info" : "ok";
       el.textContent = text;
-      el.className = "msg " + (isErr ? "err" : "ok");
-      if (!isErr) setTimeout(() => { el.className = "msg"; }, 3500);
+      el.className = "msg " + cls;
+      if (cls === "ok") setTimeout(() => { el.className = "msg"; }, 3500);
     }
 
-    async function api(method, path, body) {
-      const res = await fetch("/api" + path, {
-        method,
-        headers: {
-          "Content-Type": "application/json",
-          ...(token ? { Authorization: "Bearer " + token } : {}),
-        },
-        body: body === undefined ? undefined : JSON.stringify(body),
-      });
+    async function api(method, path, body, opts) {
+      const controller = new AbortController();
+      const timeoutMs = (opts && opts.timeoutMs) || 60000;
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      let res;
+      try {
+        res = await fetch("/api" + path, {
+          method,
+          headers: {
+            "Content-Type": "application/json",
+            ...(token ? { Authorization: "Bearer " + token } : {}),
+          },
+          body: body === undefined ? undefined : JSON.stringify(body),
+          signal: controller.signal,
+        });
+      } catch (err) {
+        const netErr = new Error(err && err.name === "AbortError" ? "Server took too long to wake up. Please try again." : "Cannot reach server. Please try again.");
+        netErr.isTransient = true;
+        throw netErr;
+      } finally {
+        clearTimeout(timer);
+      }
       if (res.status === 204) return null;
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "Request failed (" + res.status + ")");
+      if (!res.ok) {
+        const httpErr = new Error(data.error || "Request failed (" + res.status + ")");
+        if (res.status >= 502) httpErr.isTransient = true;
+        throw httpErr;
+      }
       return data;
     }
 
@@ -258,18 +282,32 @@ export function renderHrPage() {
 
     async function doLogin(e) {
       e.preventDefault();
+      showMsg("login-msg", "");
+      const wakeTimer = setTimeout(() => {
+        showMsg("login-msg", "Waking up the server, please wait…", "info");
+      }, 2000);
       try {
         const employeeId = document.getElementById("login-id").value.trim();
         const password = document.getElementById("login-pw").value;
-        const data = await api("POST", "/auth/login", { employeeId, password });
+        let data;
+        try {
+          data = await api("POST", "/auth/login", { employeeId, password }, { timeoutMs: 60000 });
+        } catch (firstErr) {
+          if (!firstErr || !firstErr.isTransient) throw firstErr;
+          showMsg("login-msg", "Waking up the server, please wait…", "info");
+          data = await api("POST", "/auth/login", { employeeId, password }, { timeoutMs: 60000 });
+        }
         if (data.user?.role !== "hr") {
           throw new Error("This account is not an HR account.");
         }
+        showMsg("login-msg", "");
         token = data.token;
         sessionStorage.setItem(STORAGE_KEY, token);
         enterPanel(data.user);
       } catch (err) {
         showMsg("login-msg", err.message, true);
+      } finally {
+        clearTimeout(wakeTimer);
       }
     }
 

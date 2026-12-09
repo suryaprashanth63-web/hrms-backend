@@ -87,6 +87,7 @@ export function renderHrPage() {
         <button class="tab" data-tab="employees" onclick="switchTab('employees', this)">Employees &amp; Approvals</button>
         <button class="tab" data-tab="payslips" onclick="switchTab('payslips', this)">Payslips</button>
         <button class="tab" data-tab="company" onclick="switchTab('company', this)">Alerts, News &amp; Holidays</button>
+        <button class="tab" data-tab="security" onclick="switchTab('security', this)">Change Password</button>
       </div>
 
       <div id="tab-overview" class="tab-pane">
@@ -203,6 +204,19 @@ export function renderHrPage() {
           </table>
         </div>
       </div>
+
+      <div id="tab-security" class="tab-pane hidden">
+        <div class="card" style="max-width:460px">
+          <h3 style="margin-top:0">Change HR Password</h3>
+          <form onsubmit="changePassword(event)">
+            <label>Current Password</label>
+            <input id="pw-cur" type="password" autocomplete="current-password" required />
+            <label>New Password (min 8 characters)</label>
+            <input id="pw-new" type="password" minlength="8" autocomplete="new-password" required />
+            <div style="margin-top:14px"><button type="submit">Update Password</button></div>
+          </form>
+        </div>
+      </div>
     </section>
   </main>
 
@@ -297,11 +311,21 @@ export function renderHrPage() {
       }
     }
 
+    function formatLoc(label, loc) {
+      if (!loc) return esc(label) + ": -";
+      if (loc.status === "captured" && Number.isFinite(loc.latitude) && Number.isFinite(loc.longitude)) {
+        const q = encodeURIComponent(loc.latitude + "," + loc.longitude);
+        const coords = loc.latitude.toFixed(4) + ", " + loc.longitude.toFixed(4);
+        return esc(label) + ': <a href="https://www.google.com/maps?q=' + q + '" target="_blank" rel="noopener noreferrer">Map (' + esc(coords) + ')</a>';
+      }
+      return esc(label) + ": " + badge(loc.status || "missing", "b-err");
+    }
+
     async function loadAttendance() {
       const date = document.getElementById("att-date").value;
       const list = await api("GET", "/attendance" + (date ? "?date=" + encodeURIComponent(date) : ""));
       document.getElementById("att-body").innerHTML = list.length
-        ? list.map((r) => '<tr><td><strong>' + esc(r.name || r.employeeId) + '</strong><br><span class="sub">' + esc(r.employeeId) + '</span></td><td>' + esc(r.checkInTime || "-") + '</td><td>' + esc(r.checkOutTime || "-") + '</td><td>' + (r.late ? badge("Late", "b-warn") : badge("On Time", "b-ok")) + '</td><td>IN: ' + esc(r.checkInLocation?.status || "-") + ' / OUT: ' + esc(r.checkOutLocation?.status || "-") + '</td></tr>').join("")
+        ? list.map((r) => '<tr><td><strong>' + esc(r.name || r.employeeId) + '</strong><br><span class="sub">' + esc(r.employeeId) + '</span></td><td>' + esc(r.checkInTime || "-") + '</td><td>' + esc(r.checkOutTime || "-") + '</td><td>' + (r.late ? badge("Late", "b-warn") : badge("On Time", "b-ok")) + '</td><td><div>' + formatLoc("IN", r.checkInLocation) + '</div><div style="margin-top:4px">' + formatLoc("OUT", r.checkOutLocation) + '</div></td></tr>').join("")
         : '<tr><td colspan="5" class="sub">No attendance records for this date.</td></tr>';
     }
 
@@ -462,6 +486,17 @@ export function renderHrPage() {
       } catch (err) { showMsg("global-msg", err.message, true); }
     }
     async function deleteHol(id) { await api("DELETE", "/holidays/" + encodeURIComponent(id)); await loadCompany(); }
+    async function changePassword(e) {
+      e.preventDefault();
+      try {
+        await api("POST", "/auth/change-password", {
+          currentPassword: document.getElementById("pw-cur").value,
+          newPassword: document.getElementById("pw-new").value,
+        });
+        e.target.reset();
+        showMsg("global-msg", "Password updated successfully.", false);
+      } catch (err) { showMsg("global-msg", err.message, true); }
+    }
 
     (async () => {
       if (!token) return;

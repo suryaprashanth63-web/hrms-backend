@@ -64,7 +64,11 @@ router.patch("/:id", hrOnly, async (req, res) => {
   if (status === "Approved") {
     // Reduce the balance only if enough days are still left
     const employee = await User.findOne({ employeeId: request.employeeId });
-    const i = employee.leaveBalances.findIndex((x) => x.type === request.type);
+    const i = employee ? employee.leaveBalances.findIndex((x) => x.type === request.type) : -1;
+    if (i < 0) {
+      await Leave.updateOne({ _id: request._id }, { status: "Pending", decidedBy: null });
+      throw new HttpError(409, "Leave balance type not found for employee.");
+    }
     const available = `leaveBalances.${i}.available`;
     const result = await User.updateOne(
       { _id: employee._id, [available]: { $gte: request.days } },

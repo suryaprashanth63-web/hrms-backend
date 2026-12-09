@@ -5,6 +5,7 @@ const ENDPOINTS = [
   ["GET", "/api/health", "Public", "Server health check"],
   ["POST", "/api/auth/login", "Public", "Login with employeeId & password"],
   ["GET", "/api/auth/me", "Auth", "Current logged-in user profile"],
+  ["POST", "/api/auth/change-password", "Auth", "Change current user password"],
   ["GET", "/api/dashboard", "Auth", "Employee home summary"],
   ["GET", "/api/dashboard/hr", "HR", "HR overview counts"],
   ["GET", "/api/attendance/today", "Auth", "Today's check-in/out status"],

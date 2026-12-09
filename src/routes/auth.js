@@ -28,4 +28,25 @@ router.post("/login", limiter, async (req, res) => {
 
 router.get("/me", auth, (req, res) => res.json(profileView(req.user)));
 
+router.post("/change-password", auth, async (req, res) => {
+  const currentPassword = typeof req.body?.currentPassword === "string" ? req.body.currentPassword : "";
+  const newPassword = typeof req.body?.newPassword === "string" ? req.body.newPassword : "";
+
+  if (!currentPassword || newPassword.length < 8) {
+    throw new HttpError(400, "Current password and a new password (at least 8 characters) are required.");
+  }
+  if (newPassword === currentPassword) {
+    throw new HttpError(400, "New password must be different from your current password.");
+  }
+
+  const user = await User.findById(req.user._id).select("+passwordHash");
+  if (!user || !(await bcrypt.compare(currentPassword, user.passwordHash))) {
+    throw new HttpError(401, "Current password is incorrect.");
+  }
+
+  user.passwordHash = await bcrypt.hash(newPassword, 10);
+  await user.save();
+  res.json({ ok: true, message: "Password updated." });
+});
+
 export default router;

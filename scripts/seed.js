@@ -13,10 +13,15 @@ await Promise.all(Object.values(mongoose.models).map((m) => m.init()));
 if (await User.countDocuments()) {
   console.log("The database already has users. Nothing was changed.");
 } else {
+  const hrPassword = process.env.HR_ADMIN_PASSWORD;
+  if (!hrPassword || hrPassword.length < 8) {
+    console.error("Set HR_ADMIN_PASSWORD (at least 8 characters) in .env before running seed.");
+    process.exit(1);
+  }
   const hash = (p) => bcrypt.hash(p, 10);
   await User.create({
     employeeId: "HR001", role: "hr", name: "HR Admin", designation: "HR Manager",
-    department: "Human Resources", passwordHash: await hash("hradmin123"),
+    department: "Human Resources", passwordHash: await hash(hrPassword),
   });
 
   for (const { password, leaveRequests, payslips, idProofs, ...e } of employees) {
@@ -36,6 +41,6 @@ if (await User.countDocuments()) {
     { title: "Year-End Townhall & Team Lunch", date: "18 Dec 2026", summary: "Join the leadership townhall at 3:30 PM followed by floor lunch." },
     { title: "Q4 Tax Declaration Window Open", date: "02 Dec 2026", summary: "Submit investment proofs in the HR portal before 20 Dec 2026." },
   ]);
-  console.log("Demo data added. HR login: HR001 / hradmin123. Employees: EMP101 or EMP102 / password123");
+  console.log("Demo data added. HR account HR001 uses HR_ADMIN_PASSWORD. Employees: EMP101 or EMP102 / password123");
 }
 await mongoose.disconnect();

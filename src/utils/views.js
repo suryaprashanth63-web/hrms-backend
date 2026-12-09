@@ -11,6 +11,7 @@ export function profileView(user) {
   const { _id, __v, passwordHash, createdAt, updatedAt, idProofs = [], ...rest } = user.toObject();
   return {
     ...rest,
+    mustChangePassword: Boolean(rest.mustChangePassword),
     idProofs: idProofs.map(({ _id: id, ...p }) => ({ id: String(id), ...p })),
     ...COMPANY,
   };

@@ -45,6 +45,7 @@ router.post("/change-password", auth, async (req, res) => {
   }
 
   user.passwordHash = await bcrypt.hash(newPassword, 10);
+  user.mustChangePassword = false;
   await user.save();
   res.json({ ok: true, message: "Password updated." });
 });

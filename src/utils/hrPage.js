@@ -122,16 +122,19 @@ export function renderHrPage() {
       <div id="tab-employees" class="tab-pane hidden">
         <div class="card">
           <h3 style="margin-top:0">Add Employee</h3>
-          <form onsubmit="createEmployee(event)">
+          <form id="add-emp-form" autocomplete="off" onsubmit="createEmployee(event)">
             <div class="form-grid">
-              <input id="emp-id" placeholder="Employee ID (e.g. EMP103)" required />
-              <input id="emp-name" placeholder="Full Name" required />
-              <input id="emp-pw" type="password" placeholder="Password (min 8 chars)" required />
-              <input id="emp-desig" placeholder="Designation" />
-              <input id="emp-dept" placeholder="Department" />
-              <input id="emp-email" placeholder="Email" />
-              <input id="emp-phone" placeholder="Phone" />
-              <input id="emp-loc" placeholder="Work Location" />
+              <input id="emp-id" name="new_emp_id" autocomplete="off" placeholder="Employee ID (e.g. EMP103)" required />
+              <input id="emp-name" name="new_emp_name" autocomplete="off" placeholder="Full Name" required />
+              <div class="row" style="gap:6px;flex-wrap:nowrap">
+                <input id="emp-pw" name="new_emp_password" type="password" autocomplete="new-password" placeholder="Password (min 8 chars)" required style="flex:1" />
+                <button type="button" id="emp-pw-toggle" class="sec sm" onclick="toggleEmpPw()">Show</button>
+              </div>
+              <input id="emp-desig" name="new_emp_desig" autocomplete="off" placeholder="Designation" />
+              <input id="emp-dept" name="new_emp_dept" autocomplete="off" placeholder="Department" />
+              <input id="emp-email" name="new_emp_email" autocomplete="off" placeholder="Email" />
+              <input id="emp-phone" name="new_emp_phone" autocomplete="off" placeholder="Phone" />
+              <input id="emp-loc" name="new_emp_loc" autocomplete="off" placeholder="Work Location" />
             </div>
             <div style="margin-top:12px"><button type="submit">Create Employee</button></div>
           </form>
@@ -352,6 +355,7 @@ export function renderHrPage() {
       document.getElementById("panel-view").classList.remove("hidden");
       document.getElementById("hdr-user").classList.remove("hidden");
       document.getElementById("hdr-name").textContent = user.name + " (" + user.employeeId + ")";
+      clearAddEmployeeForm();
       await refreshAll();
     }
 
@@ -499,6 +503,27 @@ export function renderHrPage() {
       } catch (err) { showMsg("global-msg", err.message, true); }
     }
 
+    function toggleEmpPw() {
+      const pw = document.getElementById("emp-pw");
+      const btn = document.getElementById("emp-pw-toggle");
+      const show = pw.type === "password";
+      pw.type = show ? "text" : "password";
+      btn.textContent = show ? "Hide" : "Show";
+    }
+
+    function clearAddEmployeeForm() {
+      const form = document.getElementById("add-emp-form");
+      if (form) form.reset();
+      ["emp-id", "emp-name", "emp-pw", "emp-desig", "emp-dept", "emp-email", "emp-phone", "emp-loc"].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.value = "";
+      });
+      const pw = document.getElementById("emp-pw");
+      const btn = document.getElementById("emp-pw-toggle");
+      if (pw) pw.type = "password";
+      if (btn) btn.textContent = "Show";
+    }
+
     async function createEmployee(e) {
       e.preventDefault();
       try {
@@ -512,7 +537,7 @@ export function renderHrPage() {
           phone: document.getElementById("emp-phone").value,
           workLocation: document.getElementById("emp-loc").value,
         });
-        e.target.reset();
+        clearAddEmployeeForm();
         showMsg("global-msg", "Employee created.", false);
         await refreshAll();
       } catch (err) { showMsg("global-msg", err.message, true); }

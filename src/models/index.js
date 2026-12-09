@@ -9,6 +9,7 @@ const userSchema = new Schema(
     passwordHash: { type: String, required: true, select: false },
     role: { type: String, enum: ["employee", "hr"], default: "employee" },
     active: { type: Boolean, default: true },
+    mustChangePassword: { type: Boolean, default: false },
     name: { type: String, required: true },
     designation: String,
     department: String,

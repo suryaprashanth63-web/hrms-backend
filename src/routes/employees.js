@@ -43,6 +43,7 @@ router.post("/", async (req, res) => {
       ...pick(req.body, FIELDS),
       employeeId,
       passwordHash: await bcrypt.hash(password, 10),
+      mustChangePassword: true,
       idCardVerificationCode: `QR-VER-${employeeId}-${Math.floor(1000 + Math.random() * 9000)}`,
     });
     res.status(201).json(profileView(user));

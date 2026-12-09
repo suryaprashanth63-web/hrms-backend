@@ -136,10 +136,38 @@ export function renderHrPage() {
             <div style="margin-top:12px"><button type="submit">Create Employee</button></div>
           </form>
         </div>
+        <div id="emp-edit-card" class="card hidden">
+          <div class="row" style="justify-content:space-between;margin-bottom:8px">
+            <h3 style="margin:0">Edit Employee: <code id="edit-emp-label"></code></h3>
+            <button type="button" class="sec sm" onclick="closeEditEmployee()">Cancel</button>
+          </div>
+          <p class="sub" style="margin-top:0">Employee ID and role cannot be changed.</p>
+          <form onsubmit="saveEmployeeEdit(event)">
+            <div class="form-grid">
+              <div><label style="margin-top:0">Full Name</label><input id="edit-name" required /></div>
+              <div><label style="margin-top:0">Designation</label><input id="edit-desig" /></div>
+              <div><label style="margin-top:0">Department</label><input id="edit-dept" /></div>
+              <div><label style="margin-top:0">Reporting Manager</label><input id="edit-mgr" /></div>
+              <div><label style="margin-top:0">Work Location</label><input id="edit-loc" /></div>
+              <div><label style="margin-top:0">Phone</label><input id="edit-phone" /></div>
+              <div><label style="margin-top:0">Email</label><input id="edit-email" /></div>
+              <div><label style="margin-top:0">Address</label><input id="edit-addr" /></div>
+              <div><label style="margin-top:0">Date of Birth</label><input id="edit-dob" placeholder="e.g. 18 May 1995" /></div>
+              <div><label style="margin-top:0">Blood Group</label><input id="edit-blood" placeholder="e.g. O+" /></div>
+              <div><label style="margin-top:0">Emergency Contact Name</label><input id="edit-em-name" /></div>
+              <div><label style="margin-top:0">Emergency Relationship</label><input id="edit-em-rel" /></div>
+              <div><label style="margin-top:0">Emergency Phone</label><input id="edit-em-phone" /></div>
+            </div>
+            <div class="row" style="margin-top:14px">
+              <button type="submit">Save Changes</button>
+              <button type="button" class="sec" onclick="closeEditEmployee()">Cancel</button>
+            </div>
+          </form>
+        </div>
         <div class="card" style="overflow-x:auto">
           <h3 style="margin-top:0">Employees</h3>
           <table>
-            <thead><tr><th>ID</th><th>Name</th><th>Role / Dept</th><th>Contact</th><th>Photo / ID Proofs</th><th>Status</th></tr></thead>
+            <thead><tr><th>ID</th><th>Name</th><th>Role / Dept</th><th>Contact</th><th>Photo / ID Proofs</th><th>Status &amp; Actions</th></tr></thead>
             <tbody id="emp-body"></tbody>
           </table>
         </div>
@@ -388,8 +416,12 @@ export function renderHrPage() {
       } catch (err) { showMsg("global-msg", err.message, true); }
     }
 
+    let employeesById = {};
+    let editingEmployeeId = "";
+
     async function loadEmployees() {
       const list = await api("GET", "/employees");
+      employeesById = Object.fromEntries(list.map((u) => [u.employeeId, u]));
       document.getElementById("emp-body").innerHTML = list.map((u) => {
         const photoImg = u.photo?.pendingUri?.startsWith("data:image/")
           ? '<img class="avatar" src="' + esc(u.photo.pendingUri) + '" /> '
@@ -406,9 +438,65 @@ export function renderHrPage() {
             : "";
           return '<div style="margin-top:4px">' + esc(p.type) + ' (' + esc(p.maskedNumber) + ') ' + badge(p.status, cls) + btns + '</div>';
         }).join("");
+        const editBtn = '<button class="sm" onclick="openEditEmployee(\\'' + esc(u.employeeId) + '\\')">Edit</button>';
         const activeBtn = '<button class="sec sm" onclick="toggleActive(\\'' + esc(u.employeeId) + '\\',' + (!u.active) + ')">' + (u.active ? "Deactivate" : "Activate") + '</button>';
-        return '<tr><td><code>' + esc(u.employeeId) + '</code></td><td>' + esc(u.name) + '</td><td>' + esc(u.designation || "-") + '<br><span class="sub">' + esc(u.department || "-") + '</span></td><td>' + esc(u.email || "-") + '<br><span class="sub">' + esc(u.phone || "-") + '</span></td><td>' + photoAct + proofs + '</td><td>' + (u.active ? badge("Active", "b-ok") : badge("Inactive", "b-err")) + ' <div style="margin-top:6px">' + activeBtn + '</div></td></tr>';
+        return '<tr><td><code>' + esc(u.employeeId) + '</code></td><td>' + esc(u.name) + '</td><td>' + esc(u.designation || "-") + '<br><span class="sub">' + esc(u.department || "-") + '</span></td><td>' + esc(u.email || "-") + '<br><span class="sub">' + esc(u.phone || "-") + '</span></td><td>' + photoAct + proofs + '</td><td>' + (u.active ? badge("Active", "b-ok") : badge("Inactive", "b-err")) + ' <div class="row" style="margin-top:6px;gap:6px">' + editBtn + activeBtn + '</div></td></tr>';
       }).join("");
+    }
+
+    function openEditEmployee(empId) {
+      const u = employeesById[empId];
+      if (!u) return;
+      editingEmployeeId = empId;
+      document.getElementById("edit-emp-label").textContent = u.employeeId;
+      document.getElementById("edit-name").value = u.name || "";
+      document.getElementById("edit-desig").value = u.designation || "";
+      document.getElementById("edit-dept").value = u.department || "";
+      document.getElementById("edit-mgr").value = u.reportingManager || "";
+      document.getElementById("edit-loc").value = u.workLocation || "";
+      document.getElementById("edit-phone").value = u.phone || "";
+      document.getElementById("edit-email").value = u.email || "";
+      document.getElementById("edit-addr").value = u.address || "";
+      document.getElementById("edit-dob").value = u.dateOfBirth || "";
+      document.getElementById("edit-blood").value = u.bloodGroup || "";
+      document.getElementById("edit-em-name").value = u.emergencyContact?.name || "";
+      document.getElementById("edit-em-rel").value = u.emergencyContact?.relationship || "";
+      document.getElementById("edit-em-phone").value = u.emergencyContact?.phone || "";
+      const card = document.getElementById("emp-edit-card");
+      card.classList.remove("hidden");
+      card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+
+    function closeEditEmployee() {
+      editingEmployeeId = "";
+      document.getElementById("emp-edit-card").classList.add("hidden");
+    }
+
+    async function saveEmployeeEdit(e) {
+      e.preventDefault();
+      if (!editingEmployeeId) return;
+      try {
+        await api("PATCH", "/employees/" + encodeURIComponent(editingEmployeeId), {
+          name: document.getElementById("edit-name").value.trim(),
+          designation: document.getElementById("edit-desig").value.trim(),
+          department: document.getElementById("edit-dept").value.trim(),
+          reportingManager: document.getElementById("edit-mgr").value.trim(),
+          workLocation: document.getElementById("edit-loc").value.trim(),
+          phone: document.getElementById("edit-phone").value.trim(),
+          email: document.getElementById("edit-email").value.trim(),
+          address: document.getElementById("edit-addr").value.trim(),
+          dateOfBirth: document.getElementById("edit-dob").value.trim(),
+          bloodGroup: document.getElementById("edit-blood").value.trim(),
+          emergencyContact: {
+            name: document.getElementById("edit-em-name").value.trim(),
+            relationship: document.getElementById("edit-em-rel").value.trim(),
+            phone: document.getElementById("edit-em-phone").value.trim(),
+          },
+        });
+        closeEditEmployee();
+        showMsg("global-msg", "Employee details updated.", false);
+        await refreshAll();
+      } catch (err) { showMsg("global-msg", err.message, true); }
     }
 
     async function createEmployee(e) {
